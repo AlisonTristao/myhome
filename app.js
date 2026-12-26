@@ -156,7 +156,7 @@ function vAj(){const g=series(),k0=mesHoje();
 /* ---------- lançar ---------- */
 function abreForm(i,ed){const c=dados.cartoes[0];F=i?{...i,cent:Math.round(i.valor*100),ed}:{tipo:'Gasto',onde:guarda.get('onde')||c?.nome||'Conta',cat:'',desc:'',quem:'',data:hoje(),n:1,cent:0,status:'Previsto'};
   F.cx=/caixinha$/.test(F.tipo)&&cxNomes().includes(F.onde)?F.onde:cxNomes()[0];
-  if(F.onde!=='Conta'&&!cartao(F.onde))F.onde='Conta';if(!F.quem)F.quem=cartao(F.onde)?.quem||'Casal';F.n=F.n||1;$('#toast').style.display='none';pForm.f=0;pForm()}
+  if(F.onde!=='Conta'&&!cartao(F.onde))F.onde='Conta';if(!F.quem)F.quem=cartao(F.onde)?.quem||'Casal';F.n=F.n||1;abreForm.f0=JSON.stringify(F);$('#toast').style.display='none';pForm.f=0;pForm()}
 const cats=()=>F.tipo==='Gasto'?dados.categorias.map(c=>c.nome).filter(c=>c!=='Cartão de crédito'||F.cat===c):dados.entradas;
 const parc=n=>n==1?'À vista':n+'x de '+brl(F.cent/100/n);
 function pForm(){const s=$('.folha .corpo')?.scrollTop||0,rl=$('.lanc .cards')?.scrollLeft||0,cx=/caixinha/.test(F.tipo),g=F.tipo==='Gasto';
@@ -182,10 +182,12 @@ function salvaForm(){const g=F.tipo==='Gasto',cx=/caixinha/.test(F.tipo),emC=g&&
   else{const p=Math.floor(F.cent/n),itens=Array.from({length:n},(_,k)=>({...it,id:n>1?base+'-'+(k+1):base,data:somaMes(F.data,k),valor:(k?p:F.cent-p*(n-1))/100,parcela:n>1?`${k+1}/${n}`:''}));
     if(g)guarda.set('onde',F.onde);const k=mesDe(pagaEm(itens[0]));if(k>=0)mes=k;manda({op:'add',itens});toast((cx?(F.tipo[0]==='G'?'Guardado: ':'Tirado: '):'Lançado: ')+brl(F.cent/100)+(n>1?` em ${n}x`:''))}
   fecha()}
+/* X da tela ou voltar do celular: só pergunta se algo foi preenchido ou mudado */
+function sai(){if(F&&JSON.stringify(F)!==abreForm.f0)pergunta(F.ed?'Tem certeza que quer sair? As mudanças não foram salvas.':'Tem certeza que quer sair? O lançamento não foi salvo.',[['Sair sem salvar',fecha,'rosa']],F.ed?'Continuar editando':'Continuar lançando');else fecha()}
 function fecha(){F=X=null;pForm.f=0;$('#sobre').innerHTML='';pinta()}
 function folhaDeBaixo(html,clica){$('#toast').style.display='none';const d=document.createElement('div');d.className='fundo';d.innerHTML=`<div class="perg" role="dialog">${html}</div>`;
   d.onclick=e=>{e.stopPropagation();const p=e.target.closest('[data-p]')?.dataset.p;if(p===undefined&&e.target!==d)return;d.remove();if(p!==undefined&&p!=='x')clica(+p)};document.body.append(d);d.querySelector('.on')?.scrollIntoView({block:'center'})}
-function pergunta(t,bs){folhaDeBaixo(`<h1>${esc(t)}</h1>${bs.map((b,i)=>`<button class="bt ${b[2]||'sec'}" data-p="${i}">${esc(b[0])}</button>`).join('')}<button class="bt sec" data-p="x">Voltar</button>`,i=>bs[i][1]())}
+function pergunta(t,bs,fica='Voltar'){folhaDeBaixo(`<h1>${esc(t)}</h1>${bs.map((b,i)=>`<button class="bt ${b[2]||'sec'}" data-p="${i}">${esc(b[0])}</button>`).join('')}<button class="bt sec" data-p="x">${esc(fica)}</button>`,i=>bs[i][1]())}
 /* ---------- caixas de seleção: abrem uma lista com todas as opções ---------- */
 const mesesOp=()=>dados.meses.map((m,i)=>[i,m.nome]);
 const SEL={
@@ -239,7 +241,7 @@ const A={
   abre(v){const x=lista().find(l=>l.id===v);if(x)abreForm(x,x.id)},
   pago(v){const x=lista().find(l=>l.id===v);if(x)manda({op:'status',ids:[v],status:x.status==='Pago'?'Previsto':'Pago'})},
   ftipo(v){const cx=/caixinha/.test(v)&&/caixinha/.test(F.tipo);F.tipo=v;if(!cx){F.cat='';F.quem=v==='Gasto'?cartao(F.onde)?.quem||'Casal':'Casal'}pForm()},fonde(v){F.onde=v;F.quem=cartao(v)?.quem||'Casal';pForm()},
-  tec(v){if(v==='⌫')F.cent=Math.floor(F.cent/10);else{const n=Number(String(F.cent)+v);if(n<1e8)F.cent=n}pForm()},fok:salvaForm,fecha,
+  tec(v){if(v==='⌫')F.cent=Math.floor(F.cent/10);else{const n=Number(String(F.cent)+v);if(n<1e8)F.cent=n}pForm()},fok:salvaForm,fecha:sai,
   irlanc(){$('#lancs').scrollIntoView({behavior:'smooth'})},
   apaga(v){const id=v||F.ed,x=lista().find(l=>l.id===id);if(!x)return;const b=id.match(/^(a.+)-\d+$/)?.[1],g=b?lista().filter(l=>l.id.startsWith(b+'-')).map(l=>l.id):[];const ap=ids=>()=>{manda({op:'apagar',ids});fecha();toast('Apagado')};
     pergunta(`Tem certeza que quer apagar "${x.desc||x.cat}", de ${brl(x.valor)}?`,g.length>1?[['Só esta parcela',ap([id])],[`As ${g.length} parcelas`,ap(g),'rosa']]:[['Sim, apagar',ap([id]),'rosa']])},
@@ -255,7 +257,7 @@ const A={
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset.v)});
 document.addEventListener('input',e=>{const d=e.target.dataset;if(d.x)X.f[d.x]=e.target.value;if(d.f){F[d.f]=e.target.value;if(d.f!=='desc')pForm()}});
-window.voltar=()=>{const f=$('.fundo');if(f){f.remove();return true}if(F||X){fecha();return true}if(link&&dados&&tela!=='mes'){A.tela('mes');return true}return false};
+window.voltar=()=>{const f=$('.fundo');if(f){f.remove();return true}if(F||X){sai();return true}if(link&&dados&&tela!=='mes'){A.tela('mes');return true}return false};
 window.telaNova=()=>{nova=true;if(!F&&!X)pinta()};
 window.retomar=()=>{if(link&&dados&&!F&&!X)sinc()};
 if(dados)mes=mesHoje();pinta();if(link)sinc().then(()=>{if(dados&&!pinta.ini){mes=mesHoje();pinta.ini=1;pinta()}});
