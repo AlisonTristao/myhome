@@ -98,15 +98,16 @@ function vMes(){const m=dados.meses[mes],todos=lista().filter(l=>l.mes===m.nome)
   const sai=[['Faturas dos cartões',m.cartoes],['Gastos fixos',m.fixos],['Orçamento, falta gastar',m.orc],['Outros gastos',m.outros],['Gastos pessoais, a gastar',m.pessoais],['Guardado na caixinha',m.pos]].filter(p=>p[1]>.004);
   return topoMes()+aviso()+`<main>
   ${bloco('Ainda dá para gastar',gastar(m))}
-  ${bloco('Resumo do mês',`${Math.abs(m.veio)>.004?linha('Veio do mês anterior',brl(m.veio)):''}${linha('Entradas','+ '+brl(m.entrou),'vd')}${m.tirou>.004?linha('Tirado da caixinha','+ '+brl(m.tirou),'vd'):''}${sai.map(p=>linha(p[0],'− '+brl(p[1]))).join('')}${linha('Fica na conta',`<span class="${m.fica<0?'neg':''}">${brl(m.fica)}</span>`,'tot')}`)}
+  ${bloco('Resumo do mês',`${Math.abs(m.veio)>.004?linha('Veio do mês anterior',brl(m.veio)):''}${linha('Entradas','+ '+brl(m.entrou),'vd')}${m.tirou>.004?linha('Tirado da caixinha','+ '+brl(m.tirou),'vd'):''}${sai.map(p=>linha(p[0],'− '+brl(p[1]))).join('')}${linha('Fica na conta',`<span class="${m.fica<0?'neg':''}">${brl(m.fica)}</span>`,'tot')}`,'<button class="lk" data-a="irlanc">Editar ou apagar</button>')}
   ${bloco('Faturas dos cartões',dados.cartoes.map(c=>`<button class="lin ${filtro===c.nome?'marc':''}" data-a="filtro" data-v="${esc(c.nome)}"><span class="nome"><i style="background:${cor(c.quem)}"></i><span>${esc(semC(c.nome))}${semC(c.nome)!==c.quem?`<small class="soft">${esc(c.quem)}</small>`:''}</span></span><span class="r">${brl(c.faturas[mes])}</span></button>`).join('')+linha('Total',brl(m.cartoes),'tot'))}
   <div id="lancs"></div>${bloco('Lançamentos',`<div class="filt">${selb('filtro','Mostrar',FILT[filtro]||filtro)}</div>${h||'<p class="nota">Nada aqui. Toque no + para lançar.</p>'}`)}
-  ${fx.length?bloco('Gastos fixos do mês',fx.map(f=>linha(`${esc(f.desc)}<small class="soft">dia ${f.dia}${f.tipo==='Orçamento'?', orçamento':''}</small>`,brl(f.valor))).join('')):''}
+  ${fx.length?bloco('Gastos fixos do mês',fx.map(f=>`<button class="lin" data-a="fixo" data-v="${esc(f.desc)}"><span>${esc(f.desc)}<small class="soft">dia ${f.dia}${f.tipo==='Orçamento'?', orçamento':''}</small></span><span class="r">${brl(f.valor)} <u>Mudar</u></span></button>`).join('')):''}
   ${fora.length?bloco('Fora das contas',`<p class="nota">Data inválida ou fora de dez/26 a dez/27. Toque para corrigir.</p>${fora.map(item).join('')}`):''}</main>`}
 function item(x){const e=x.tipo==='Entrada',t=x.tipo==='Tirar da caixinha',c=x.tipo==='Guardar na caixinha',on=x.onde==='Conta'?'':semC(x.onde);
   const sub=[c||t?(c?'Para ':'De ')+(on||dados.caixinhas[0]?.nome||'Caixinha'):x.cat,c||t?'':on,x.parcela,x.novo?'enviando':''].filter(Boolean).map(esc).join(', ');
   return `<div class="it ${x.status==='Pago'?'pago':''}"><span class="q" style="background:${cor(x.quem)}"></span><button class="m" data-a="abre" data-v="${esc(x.id)}"><div><span>${esc(x.desc||x.cat)}</span><small>${sub}</small></div><span class="r" ${e||t?'style="color:var(--verde)"':''}>${e||t?'+ ':''}${brl(x.valor)}</span></button>
-  <button class="ck" role="checkbox" aria-checked="${x.status==='Pago'}" aria-label="${e?'Recebido':'Pago'}: ${esc(x.desc)}" data-a="pago" data-v="${esc(x.id)}"><i>${x.status==='Pago'?svg('ok'):''}</i></button></div>`}
+  <button class="ck" role="checkbox" aria-checked="${x.status==='Pago'}" aria-label="${e?'Recebido':'Pago'}: ${esc(x.desc)}" data-a="pago" data-v="${esc(x.id)}"><i>${x.status==='Pago'?svg('ok'):''}</i></button>
+  <div class="eb"><button data-a="abre" data-v="${esc(x.id)}" aria-label="Editar: ${esc(x.desc||x.cat)}">Editar</button><button class="ap" data-a="apaga" data-v="${esc(x.id)}" aria-label="Apagar: ${esc(x.desc||x.cat)}">Apagar</button></div></div>`}
 
 /* ---------- caixinhas ---------- */
 const serieCx=n=>dados.fixos.filter(f=>f.tipo==='Caixinha'&&f.desc===n).sort((a,b)=>a.desde<b.desde?-1:1);
@@ -163,14 +164,13 @@ function pForm(){const s=$('.folha .corpo')?.scrollTop||0,rl=$('.lanc .cards')?.
   const falta=!F.cent?'Digite o valor':!cx&&!F.cat?'Escolha a categoria':!ok0?'Escolha a data':'';
   const pi=dados.pessoas.indexOf(F.quem),pes=g&&F.cat==='Gastos pessoais'&&k>=0&&pi>=0&&pi<2&&!F.ed?` ${F.quem} ainda pode gastar ${brl(dados.meses[k]['pode'+(pi+1)])}.`:'';
   const onde=k<0?'Essa data fica fora de dez/26 a dez/27 e não entra nas contas.':(emC?`Entra na fatura de ${dm(pg)}, em ${dados.meses[k].nome}.`:`Entra em ${dados.meses[k].nome}.`)+pes;
-  $('#sobre').innerHTML=`<div class="folha lanc"><header class="top"><button class="ic" data-a="fecha" aria-label="Fechar">${svg('x')}</button><div class="meio"><h1>${F.ed?'Editar':'Lançar'}</h1></div><span class="ic"></span></header>
+  $('#sobre').innerHTML=`<div class="folha lanc"><header class="top"><button class="ic" data-a="fecha" aria-label="Fechar">${svg('x')}</button><div class="meio"><h1>${F.ed?'Editar':'Lançar'}</h1></div>${F.ed?'<button class="lk apt" data-a="apaga">Apagar</button>':'<span class="ic"></span>'}</header>
   <div class="corpo"><div class="seg">${[['Gasto','Gasto'],['Entrada','Entrada'],['Guardar na caixinha','Caixinha']].map(t=>`<button data-a="ftipo" data-v="${t[0]}" class="${F.tipo===t[0]||cx&&t[1]==='Caixinha'?'on':''}">${t[1]}</button>`).join('')}</div>
   ${g?`<p class="rot">Onde foi</p><div class="cards">${dados.cartoes.map(c=>`<button class="cc ${F.onde===c.nome?'sel':''}" data-a="fonde" data-v="${esc(c.nome)}" style="background:${cor(c.quem)}"><span>${esc(c.quem)}</span><b>${esc(semC(c.nome)===c.quem?'Cartão':semC(c.nome))}</b></button>`).join('')}<button class="cc conta ${F.onde==='Conta'?'sel':''}" data-a="fonde" data-v="Conta"><span>Pix, débito</span><b>Conta</b></button></div>`:''}
   <div class="ops">${cx?`<div class="seg larg">${['Guardar na caixinha','Tirar da caixinha'].map(t=>`<button class="${F.tipo===t?'on':''}" data-a="ftipo" data-v="${t}">${t.split(' ')[0]}</button>`).join('')}</div>${dados.caixinhas.length>1?selb('fcx','Caixinha',F.cx,'larg'):''}`:selb('fcat',g?'Tipo do gasto':'Tipo da entrada',F.cat,'larg forte')}
   <label class="cp"><span>${emC?'Data da compra':'Data'}</span><input type="date" data-f="data" value="${esc(F.data)}"></label>
   ${selb('fquem','Quem',F.quem)}${emC&&!F.ed?selb('fparc','Parcelas',parc(F.n)):''}
-  <label class="cp ${emC&&!F.ed?'':'larg'}"><span>Descrição (opcional)</span><input data-f="desc" maxlength="80" value="${esc(F.desc)}"></label></div>
-  ${F.ed?'<button class="bt ruim" data-a="fapaga" style="margin-top:8px">Apagar lançamento</button>':''}</div>
+  <label class="cp ${emC&&!F.ed?'':'larg'}"><span>Descrição (opcional)</span><input data-f="desc" maxlength="80" value="${esc(F.desc)}"></label></div></div>
   <div class="pe"><div class="valor"><span class="soft">Valor</span><b aria-live="polite"><small>R$</small> ${(F.cent/100).toLocaleString('pt-BR',{minimumFractionDigits:2})}</b></div>
   <div class="tec">${[1,2,3,4,5,6,7,8,9,'00',0,'⌫'].map(t=>`<button data-a="tec" data-v="${t}" ${t==='⌫'?'aria-label="Apagar dígito"':''}>${t}</button>`).join('')}</div>
   <p class="peq soft" style="margin-bottom:8px;text-align:center">${onde}</p>
@@ -240,8 +240,9 @@ const A={
   pago(v){const x=lista().find(l=>l.id===v);if(x)manda({op:'status',ids:[v],status:x.status==='Pago'?'Previsto':'Pago'})},
   ftipo(v){const cx=/caixinha/.test(v)&&/caixinha/.test(F.tipo);F.tipo=v;if(!cx){F.cat='';F.quem=v==='Gasto'?cartao(F.onde)?.quem||'Casal':'Casal'}pForm()},fonde(v){F.onde=v;F.quem=cartao(v)?.quem||'Casal';pForm()},
   tec(v){if(v==='⌫')F.cent=Math.floor(F.cent/10);else{const n=Number(String(F.cent)+v);if(n<1e8)F.cent=n}pForm()},fok:salvaForm,fecha,
-  fapaga(){const id=F.ed,b=id.match(/^(a.+)-\d+$/)?.[1],g=b?lista().filter(l=>l.id.startsWith(b+'-')).map(l=>l.id):[];const ap=ids=>()=>{manda({op:'apagar',ids});fecha();toast('Apagado')};
-    pergunta(`Apagar "${F.desc||F.cat}"?`,g.length>1?[['Só esta parcela',ap([id])],[`As ${g.length} parcelas`,ap(g),'rosa']]:[['Apagar',ap([id]),'rosa']])},
+  irlanc(){$('#lancs').scrollIntoView({behavior:'smooth'})},
+  apaga(v){const id=v||F.ed,x=lista().find(l=>l.id===id);if(!x)return;const b=id.match(/^(a.+)-\d+$/)?.[1],g=b?lista().filter(l=>l.id.startsWith(b+'-')).map(l=>l.id):[];const ap=ids=>()=>{manda({op:'apagar',ids});fecha();toast('Apagado')};
+    pergunta(`Apagar "${x.desc||x.cat}", ${brl(x.valor)}?`,g.length>1?[['Só esta parcela',ap([id])],[`As ${g.length} parcelas`,ap(g),'rosa']]:[['Apagar',ap([id]),'rosa']])},
   fixo:abreFixo,xok:salvaX,
   cxvalor(n){const s=serieCx(n),i0=s.length?Math.max(0,mesDe(s[0].desde)):0,de=Math.max(mes,Math.min(i0,mes||i0)),f=noMes(s,de)||s.at(-1);abreX({t:'cxv',antes:n,serie:s,f:{valor:f?nv(f.valor):'',dia:f?.dia||31,quem:'Casal',de,ate:dados.meses.length-1}})},
   cxed(n){const c=dados.caixinhas.find(x=>x.nome===n);abreX({t:'cxed',antes:c?n:null,f:c?{nome:c.nome,inicial:nv(c.inicial),cobre:c.cobre}:{nome:'',inicial:'0',cobre:false}})},
