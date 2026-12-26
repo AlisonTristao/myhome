@@ -1,0 +1,9 @@
+# So as telas entram aqui. Todo o resto fica de fora (APK, senhas, assinatura, codigo da planilha).
+*
+!.gitignore
+!.gitattributes
+!.nojekyll
+!index.html
+!app.js
+!fonte.woff2
+!versao.json

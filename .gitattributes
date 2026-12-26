@@ -1,0 +1,2 @@
+# Mantem os bytes exatos: o app confere o hash de cada arquivo com o versao.json
+* -text
