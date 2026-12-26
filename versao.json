@@ -1,9 +1,9 @@
 {
- "versao": 6,
+ "versao": 7,
  "apk": 4,
  "arquivos": {
-  "app.js": "7a12a8ab1d7a6dc888c8359df216a9402826881862a8bd2f286e017a619b8b76",
+  "app.js": "fd8576298f2a0a58633f0f483c4d1de5018058248087e6bc7d9d249e569a26b4",
   "fonte.woff2": "3f68614d6f0567cfe10c321e8b2bd93fb837b03ac84ca743c64bd0d8fdcc07b0",
-  "index.html": "5ad24aac21792e09279febdc3dc5c2c49b2d55a7a8036f61cb8e94723a8effa6"
+  "index.html": "be7835c1b560ab0771c236d1bcb1a07faa035264d919c354f444d87bce3eca77"
  }
 }
