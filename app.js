@@ -61,9 +61,9 @@ async function sinc(){
   }while(fila.length)}catch(e){erro=e.link||e.recusa?e.message:fila.length?'':'Sem conexão. Mostrando os últimos dados.'}
   ocupado=false;pinta();
 }
-/* antes de trocar as parcelas: as antigas ainda estão todas na planilha? (se as novas já entraram, é só um reenvio) */
+/* antes de trocar vários lançamentos: os antigos ainda estão todos na planilha? (se os novos já entraram, é só um reenvio) */
 async function confereTroca(o){const ids=new Set((await chama({op:'ler'})).lanc.map(x=>x.id));
-  if(!o.itens.every(i=>ids.has(i.id))&&!o.troca.every(i=>ids.has(i)))throw Object.assign(new Error('essa compra parcelada foi mudada no outro celular. Confira e edite de novo.'),{recusa:1})}
+  if(!o.itens.every(i=>ids.has(i.id))&&!o.troca.every(i=>ids.has(i)))throw Object.assign(new Error('esse lançamento foi mudado no outro celular. Confira e edite de novo.'),{recusa:1})}
 function guardaDados(r){dados=comAno(r);guarda.set('dados',JSON.stringify(r))}
 function manda(o){fila.push(o);salvaFila();pinta();sinc()}
 /* ---------- desenho ---------- */
@@ -161,6 +161,10 @@ function vGr(){const M=dados.meses,cs=dados.categorias.map((c,i)=>({n:c.nome,c:C
   ${bloco('Faturas por cartão',`<div style="overflow-x:auto"><table style="min-width:${90+dados.cartoes.length*92}px"><tr><th>Mês</th>${dados.cartoes.map(c=>`<th>${esc(semC(c.nome))}</th>`).join('')}</tr>${M.map((m,i)=>`<tr class="${i===mes&&!catTudo?'on':''}"><td>${abrev(m.nome)}</td>${dados.cartoes.map(c=>`<td>${n2(c.faturas[i])}</td>`).join('')}</tr>`).join('')}</table></div>`)}</main>`}
 
 /* ---------- ajustes ---------- */
+/* o código novo da planilha aceita mudar nomes, cartões, tipos e saldo */
+const novoScript=()=>dados.script>=3, LT={pessoa:['Mudar nome'],gasto:['Tipo de gasto','Tipos de gasto'],entrada:['Tipo de entrada','Tipos de entrada']};
+const tiposDe=t=>t==='entrada'?dados.entradas:dados.categorias.map(c=>c.nome).filter(c=>c!=='Gastos pessoais'&&c!=='Cartão de crédito');
+const emUso=(l,n)=>lista().some(x=>l==='cartao'?x.tipo==='Gasto'&&x.onde===n:x.cat===n&&(x.tipo==='Entrada')===(l==='entrada'))||l==='gasto'&&dados.fixos.some(f=>f.cat===n);
 function series(){const g={};dados.fixos.filter(f=>f.tipo!=='Caixinha').forEach(f=>(g[f.desc]??=[]).push(f));Object.values(g).forEach(s=>s.sort((a,b)=>a.desde<b.desde?-1:1));return g}
 function vAj(){const gs=Object.entries(series()),k0=mesHoje(),ehL=([,s])=>s.at(-1).tipo==='Orçamento';
   const lin1=([n,s])=>{const a=noMes(s,k0)||s.find(f=>f.desde>dados.meses[k0].fim)||s.at(-1),px=s.filter(f=>f.desde>a.desde);
@@ -168,7 +172,9 @@ function vAj(){const gs=Object.entries(series()),k0=mesHoje(),ehL=([,s])=>s.at(-
   return topo('Ajustes',dados.quando?'atualizado '+new Date(dados.quando).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')+aviso()+`<main>
   ${bloco('Limites do mês',`<button class="lin" data-a="aj" data-v="teto"><span>Gastos pessoais<small class="soft">para cada um</small></span><span class="r">${brl(dados.teto)}</span></button>${gs.filter(ehL).map(lin1).join('')}`)}
   ${bloco('Gastos fixos',`${gs.filter(x=>!ehL(x)).map(lin1).join('')}<button class="lin acao" data-a="fixo" data-v=""><u>Adicionar gasto fixo</u></button>`)}
-  ${bloco('Cartões',dados.cartoes.map((c,i)=>`<button class="lin" data-a="cart" data-v="${i}"><span class="nome"><i style="background:${cor(c.quem)}"></i>${esc(semC(c.nome))}</span><span class="soft">fecha ${c.fecha}, vence ${c.vence}</span></button>`).join(''))}
+  ${novoScript()?bloco('Pessoas',dados.pessoas.slice(0,2).map(p=>`<button class="lin" data-a="nome" data-v="pessoa|${esc(p)}"><span class="nome"><i style="background:${cor(p)}"></i>${esc(p)}</span><span class="r"><u>Mudar</u></span></button>`).join('')):''}
+  ${bloco('Cartões',dados.cartoes.map((c,i)=>`<button class="lin" data-a="cart" data-v="${i}"><span class="nome"><i style="background:${cor(c.quem)}"></i>${esc(semC(c.nome))}</span><span class="soft">fecha ${c.fecha}, vence ${c.vence}</span></button>`).join('')+(novoScript()?'<button class="lin acao" data-a="cart" data-v=""><u>Adicionar cartão</u></button>':''))}
+  ${novoScript()?bloco('Tipos',['gasto','entrada'].map(t=>`<button class="lin" data-a="sel" data-v="t${t}"><span>${LT[t][1]}</span><span class="r">${tiposDe(t).length} <u>Ver</u></span></button>`).join(''))+bloco('Conta',`<button class="lin" data-a="saldo"><span>Saldo em ${dma(dados.meses[0].ini)}</span><span class="r">${brl(dados.saldo)}</span></button>`):bloco('Código da planilha','<p class="nota">Cole o código novo na planilha para mudar nomes, cartões, tipos e saldo por aqui.</p>')}
   ${bloco('Conexão',`<div class="dois pad"><button class="bt sec" data-a="partilha">Enviar link</button><button class="bt sec" data-a="trocar">Trocar link</button></div>`)}<p class="peq soft" style="text-align:center;margin-top:16px">myHome, telas versão ${N&&N.versao?N.versao():'de teste'}</p></main>`}
 
 /* ---------- lançar ---------- */
@@ -177,6 +183,15 @@ const rotP=x=>String(x.parcela||'').match(/^(\d+)\/(\d+)$/), numP=x=>+(rotP(x)?.
 function grupo(x){const b=baseP(x),r=rotP(x);if(!b&&!r)return [];
   const l=lista().filter(y=>b?baseP(y)===b:!baseP(y)&&rotP(y)?.[2]===r[2]&&['tipo','desc','onde','quem'].every(k=>y[k]===x[k])).sort((a,c)=>numP(a)-numP(c));
   return l.length>1&&new Set(l.map(numP)).size===l.length?l:[]}
+/* o mesmo lançamento nos meses seguintes (salário, bolsa): tudo igual menos valor e data, e no máximo um por mês */
+function proximos(x){const so=y=>!y.parcela&&!baseP(y),mm=y=>y.data.slice(0,7);if(!so(x))return [];
+  const l=lista().filter(y=>y.id!==x.id&&so(y)&&['tipo','desc','cat','quem','onde'].every(k=>y[k]===x[k])&&y.data>x.data),ms=new Set([x,...l].map(mm));
+  return ms.size===l.length+1?l:[]}
+/* muda x e os próximos: só os campos mexidos; se a data mudou, vai o novo dia em cada mês */
+function mudaProximos(x,it,l){const C=['tipo','desc','cat','quem','onde','valor'],m=C.filter(k=>it[k]!==x[k]),[a,b,d]=it.data.split('-').map(Number),[a0,b0]=x.data.split('-').map(Number),dif=(a-a0)*12+b-b0,par=novoId();
+  const dia=y=>{if(it.data===x.data)return y.data;const [p,q]=somaMes(y.data.slice(0,8)+'01',dif).split('-').map(Number);return isoD(new Date(p,q-1,Math.min(d,new Date(p,q,0).getDate())))};
+  const itens=[it,...l].map((y,i)=>{const n={id:novoId()+i,data:i?dia(y):it.data,status:y.status||'Previsto',parcela:''};for(const k of C)n[k]=m.includes(k)?it[k]:y[k];return n});
+  const ids=[x,...l].map(y=>y.id);fila.push({op:'add',par,troca:ids,itens});manda({op:'apagar',par,ids})}
 /* como as parcelas ficam com o que está na tela. F.cada: faltam parcelas na planilha, então o valor é de cada uma */
 function parcelasF(){const g=F.g,n=F.cada?g.length:+F.n,igual=n===g.length,k0=numP(g[0]),p=F.cada?F.cent:Math.floor(F.cent/n);
   return Array.from({length:n},(_,k)=>({num:igual?numP(g[k]):k+1,parcela:igual?g[k].parcela:n>1?`${k+1}/${n}`:'',status:g[k]?.status||'Previsto',
@@ -209,7 +224,9 @@ function salvaForm(){const g=F.tipo==='Gasto',cx=/caixinha/.test(F.tipo),emC=g&&
   const it={tipo:F.tipo,desc:F.desc.trim()||(cx?F.tipo:F.cat),cat:cx?'':F.cat,quem:F.quem,onde:g?F.onde:cx?F.cx:'Conta',status:F.status||'Previsto'};
   if(F.g){if(JSON.stringify(F)!==abreForm.f0){const l=parcelasF(),nova=novoId(); // grava as novas e só depois apaga as antigas
     fila.push({op:'add',par:nova,troca:F.g.map(x=>x.id),itens:l.map(({num,...x})=>({...it,...x,id:l.length>1?nova+'-'+num:nova}))});manda({op:'apagar',par:nova,ids:F.g.map(x=>x.id)});toast('Salvo')}}
-  else if(F.ed){manda({op:'editar',item:{...it,id:F.ed,data:F.data,valor:F.cent/100,parcela:F.parcela||''}});toast('Salvo')}
+  else if(F.ed){if(JSON.stringify(F)!==abreForm.f0){const item={...it,id:F.ed,data:F.data,valor:F.cent/100,parcela:F.parcela||''},x=lista().find(l=>l.id===F.ed),l=x?proximos(x):[];
+    const so=()=>{manda({op:'editar',item});toast('Salvo');fecha()};
+    if(l.length)return pergunta('Mudar também os próximos?',[['Só este',so],[`Este e os próximos ${l.length}`,()=>{mudaProximos(x,item,l);toast('Salvo');fecha()}]]);so()}}
   else{const p=Math.floor(F.cent/n),itens=Array.from({length:n},(_,k)=>({...it,id:n>1?base+'-'+(k+1):base,data:somaMes(F.data,k),valor:(k?p:F.cent-p*(n-1))/100,parcela:n>1?`${k+1}/${n}`:''}));
     if(g)guarda.set('onde',F.onde);const k=mesDe(pagaEm(itens[0]));if(k>=0)mes=k;manda({op:'add',itens});toast((cx?(F.tipo[0]==='G'?'Guardado: ':'Tirado: '):'Lançado: ')+brl(F.cent/100)+(n>1?` em ${n}x`:''))}
   fecha()}
@@ -235,8 +252,10 @@ const SEL={
   xtipo:()=>['Tipo',[['Fixo','Fixo'],['Orçamento','Limite do mês']],X.f.tipo,v=>{X.f.tipo=v;pX()}],
   xcobre:()=>['Cobre o mês quando falta dinheiro?',[[true,'Sim'],[false,'Não']],X.f.cobre,v=>{X.f.cobre=v;pX()}],
   xde:()=>['A partir de',mesesOp(),X.f.de,v=>{X.f.de=v;if(X.f.ate<v)X.f.ate=dados.meses.length-1;pX()}],
+  tgasto:()=>selTipo('gasto'),tentrada:()=>selTipo('entrada'),
   xate:()=>['Até',mesesOp().slice(X.f.de),X.f.ate,v=>{X.f.ate=v;pX()}]
 };
+function selTipo(t){return [LT[t][1],[...tiposDe(t).map(c=>[c,c]),['','+ Adicionar']],null,v=>A.nome(t+'|'+v)]}
 function abreSel(id){const [t,o,v,f]=SEL[id]();document.activeElement?.blur();folhaDeBaixo(`<h1>${esc(t)}</h1><div class="opc" role="listbox">${o.map((x,i)=>`<button role="option" aria-selected="${x[0]===v}" class="${x[0]===v?'on':''}" data-p="${i}">${esc(x[1])}${x[0]===v?svg('ok'):''}</button>`).join('')}</div>`,i=>f(o[i][0]))}
 /* ---------- formulários de ajustes ---------- */
 const campo=(k,r,t='text',x='')=>`<label class="cp"><span>${r}</span><input data-x="${k}" type="${t}" value="${esc(X.f[k])}" ${x}></label>`;
@@ -248,7 +267,9 @@ const XT={
   cxv:()=>['Guardar todo mês',`<p>Caixinha: <b>${esc(X.antes)}</b></p>${campo('valor','Valor por mês','text',DEC)}${periodo()}`,''],
   cxed:()=>[X.antes?'Editar caixinha':'Nova caixinha',`${campo('nome','Nome','text','maxlength="30" placeholder="Viagem, reserva…"')}${campo('inicial','Quanto já tinha em 11/12/2026','text',DEC)}${selb('xcobre','Cobre o mês quando falta dinheiro?',X.f.cobre?'Sim':'Não')}`,X.antes&&dados.caixinhas[0].nome!==X.antes?'Apagar caixinha':''],
   aj:()=>['Gastos pessoais',campo('v','Limite de cada um por mês','text',DEC),''],
-  cart:()=>[esc(semC(X.nome)),`<div class="dois">${campo('fecha','Fecha no dia','number')}${campo('vence','Vence no dia','number')}</div><p class="peq soft">Também muda as compras já lançadas.</p>`,'']
+  nome:()=>[X.antes||X.lista==='pessoa'?LT[X.lista][0]:'Novo t'+LT[X.lista][0].slice(1),campo('nome','Nome','text','maxlength="30"'),X.antes&&X.lista!=='pessoa'?'Apagar':''],
+  saldo:()=>['Saldo da conta',campo('v','Quanto tinha em '+dma(dados.meses[0].ini),'text','autocomplete="off"'),''],
+  cart:()=>[X.nome?esc(semC(X.nome)):'Novo cartão',`${novoScript()?campo('nome','Nome','text','maxlength="30"')+selb('xquem','De quem',X.f.quem):''}<div class="dois">${campo('fecha','Fecha no dia','number')}${campo('vence','Vence no dia','number')}</div>${X.nome?'<p class="peq soft">Também muda as compras já lançadas.</p>':''}`,X.nome&&novoScript()?'Apagar cartão':'']
 };
 function pX(){$('#toast').style.display='none';const s=$('.folha .corpo')?.scrollTop||0,[t,c,ap]=XT[X.t]();$('#sobre').innerHTML=`<div class="folha"><header class="top"><button class="ic" data-a="fecha" aria-label="Fechar">${svg('x')}</button><div class="meio"><h1>${t}</h1></div><span class="ic"></span></header><div class="corpo gr">${c}${ap?`<button class="bt ruim" data-a="xapaga">${ap}</button>`:''}</div><div class="pe"><p id="xe" class="neg" role="alert"></p><button class="bt" data-a="xok">Salvar</button></div></div>`;$('.folha .corpo').scrollTop=s}
 const abreX=x=>{X=x;pX()};
@@ -261,7 +282,14 @@ function salvaX(){const f=X.f,e=m=>{$('#xe').textContent=m};
     manda({op:'serie',antes:cx&&!X.serie.length?null:X.antes,desc:cx?X.antes:f.desc.trim(),cat:f.cat||'',quem:f.quem,tipo:cx?'Caixinha':f.tipo,dia:d,valor:v,...periodoOp()})}
   if(X.t==='cxed'){const v=pn(f.inicial||'0');if(!f.nome.trim())return e('Falta o nome.');if(!(v>=0))return e('Confira o valor.');if(f.nome.trim()!==X.antes&&cxNomes().includes(f.nome.trim()))return e('Já existe uma caixinha com esse nome.');manda({op:'caixinha',antes:X.antes,nome:f.nome.trim(),inicial:v,cobre:f.cobre})}
   if(X.t==='aj'){const v=pn(f.v);if(!(v>=0))return e('Confira o valor.');manda({op:'ajustes',teto:v})}
-  if(X.t==='cart'){const a=+f.fecha,b=+f.vence;if(![a,b].every(d=>d>=1&&d<=28&&d%1===0))return e('Use um dia de 1 a 28.');manda({op:'cartao',nome:X.nome,fecha:a,vence:b})}
+  if(X.t==='saldo'){const v=pn(String(f.v).replace('−','-'));if(!isFinite(v))return e('Confira o valor.');manda({op:'ajustes',saldo:v})}
+  const igual=(l,n)=>l.some(x=>x.toLowerCase()===n.toLowerCase());
+  if(X.t==='nome'){const n=f.nome.trim(),l=X.lista;if(!n)return e('Falta o nome.');if(n===X.antes)return fecha();
+    if(igual((l==='pessoa'?dados.pessoas:l==='entrada'?dados.entradas:dados.categorias.map(c=>c.nome)).filter(x=>x!==X.antes),n))return e(`Já existe "${n}".`);manda({op:'lista',lista:l,antes:X.antes,nome:n})}
+  if(X.t==='cart'){const a=+f.fecha,b=+f.vence;if(![a,b].every(d=>d>=1&&d<=28&&d%1===0))return e('Use um dia de 1 a 28.');
+    if(!novoScript())manda({op:'cartao',nome:X.nome,fecha:a,vence:b});
+    else{const n=semC(f.nome.trim()).trim(),n1='Cartão '+n;if(!n)return e('Falta o nome.');if(!f.quem)return e('Escolha de quem é.');if(igual(dados.cartoes.map(c=>c.nome).filter(x=>x!==X.nome),n1))return e(`Já existe "${n}".`);
+      if(X.nome&&guarda.get('onde')===X.nome)guarda.set('onde',n1);manda({op:'lista',lista:'cartao',antes:X.nome||null,nome:n1,quem:f.quem,fecha:a,vence:b})}}
   toast('Salvo');fecha()}
 /* ---------- toques ---------- */
 const topoTela=()=>{pinta();$('main').scrollTop=0};
@@ -273,14 +301,17 @@ const A={
   ftipo(v){const cx=/caixinha/.test(v)&&/caixinha/.test(F.tipo);F.tipo=v;if(!cx){F.cat='';F.quem=v==='Gasto'?cartao(F.onde)?.quem||'Casal':'Casal'}pForm()},fonde(v){F.onde=v;F.quem=cartao(v)?.quem||'Casal';pForm()},
   tec(v){if(v==='⌫')F.cent=Math.floor(F.cent/10);else{const n=Number(String(F.cent)+v);if(n<1e8)F.cent=n}pForm()},fok:salvaForm,fecha:sai,
   irlanc(){$('#lancs').scrollIntoView({behavior:'smooth'})},
-  apaga(v){const id=v||F.ed,x=lista().find(l=>l.id===id);if(!x)return;const g=grupo(x).map(l=>l.id);const ap=ids=>()=>{manda({op:'apagar',ids});fecha();toast('Apagado')};
-    pergunta(`Tem certeza que quer apagar "${x.desc||x.cat}", de ${brl(x.valor)}?`,g.length>1?[['Só esta parcela',ap([id])],[`As ${g.length} parcelas`,ap(g),'rosa']]:[['Sim, apagar',ap([id]),'rosa']])},
+  apaga(v){const id=v||F.ed,x=lista().find(l=>l.id===id);if(!x)return;const g=grupo(x).map(l=>l.id),px=g.length>1?[]:proximos(x).map(l=>l.id);const ap=ids=>()=>{manda({op:'apagar',ids});fecha();toast('Apagado')};
+    pergunta(`Tem certeza que quer apagar "${x.desc||x.cat}", de ${brl(x.valor)}?`,g.length>1?[['Só esta parcela',ap([id])],[`As ${g.length} parcelas`,ap(g),'rosa']]:px.length?[['Só este',ap([id])],[`Este e os próximos ${px.length}`,ap([id,...px]),'rosa']]:[['Sim, apagar',ap([id]),'rosa']])},
   fixo:abreFixo,xok:salvaX,
   cxvalor(n){const s=serieCx(n),i0=s.length?Math.max(0,mesDe(s[0].desde)):0,de=Math.max(mes,Math.min(i0,mes||i0)),f=noMes(s,de)||s.at(-1);abreX({t:'cxv',antes:n,serie:s,f:{valor:f?nv(f.valor):'',dia:f?.dia||31,quem:'Casal',de,ate:dados.meses.length-1}})},
   cxed(n){const c=dados.caixinhas.find(x=>x.nome===n);abreX({t:'cxed',antes:c?n:null,f:c?{nome:c.nome,inicial:nv(c.inicial),cobre:c.cobre}:{nome:'',inicial:'0',cobre:false}})},
-  xapaga(){const x=X;if(x.t==='cxed')return pergunta(`Apagar a caixinha "${x.antes}"?`,[['Apagar',()=>{manda({op:'caixinha',antes:x.antes,nome:null});fecha()},'rosa']]);
+  xapaga(){const x=X;if(x.t==='nome'||x.t==='cart'){const l=x.lista||'cartao',n=x.antes||x.nome;if(emUso(l,n)){$('#xe').textContent='Ainda está em uso. Mude ou apague o que usa antes.';return}
+      return pergunta(`Apagar "${semC(n)}"?`,[['Apagar',()=>{manda({op:'lista',lista:l,antes:n,nome:null});fecha();toast('Apagado')},'rosa']])}
+    if(x.t==='cxed')return pergunta(`Apagar a caixinha "${x.antes}"?`,[['Apagar',()=>{manda({op:'caixinha',antes:x.antes,nome:null});fecha()},'rosa']]);
     const M=dados.meses,s0=x.serie[0],m0=M[x.f.de].nome;pergunta(`Parar "${x.antes}" de ${m0} em diante?`,[[`Parar em ${m0}`,()=>{manda({op:'serie',antes:x.antes,desc:x.antes,cat:s0.cat,quem:s0.quem,tipo:s0.tipo,dia:s0.dia,valor:null,de:M[x.f.de].ini,ate:M.at(-1).fim});fecha();toast('Salvo')},'rosa']])},
-  aj(){abreX({t:'aj',f:{v:nv(dados.teto)}})},cart(i){const c=dados.cartoes[i];abreX({t:'cart',nome:c.nome,f:{fecha:c.fecha,vence:c.vence}})},
+  aj(){abreX({t:'aj',f:{v:nv(dados.teto)}})},cart(i){const c=i===''?{nome:'',quem:'',fecha:'',vence:''}:dados.cartoes[i];abreX({t:'cart',nome:c.nome,f:{nome:semC(c.nome),quem:c.quem,fecha:c.fecha,vence:c.vence}})},
+  nome(v){const [l,n]=v.split('|');abreX({t:'nome',lista:l,antes:n||null,f:{nome:n}})},saldo(){abreX({t:'saldo',f:{v:nv(dados.saldo)}})},
   partilha(){N?N.partilhar(link):navigator.clipboard?.writeText(link)},trocar(){pergunta('Trocar o link da planilha?',[['Trocar',()=>{if(fila.length){toast('Envie as mudanças pendentes antes.');return}dados=null;pinta()}]])},
   async ligar(){const v=$('#link').value.trim();if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(v)&&!window.TESTE){link=v;erro='O link precisa começar com https://script.google.com e terminar em /exec.';dados=null;pinta();return}
     link=v;guarda.set('link',v);await sinc();if(dados){mes=mesHoje();pinta()}else if(!erro||/^Sem conexão/.test(erro)){erro='Não consegui conectar. Confira a internet e o link.';pinta()}}

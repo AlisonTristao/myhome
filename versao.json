@@ -1,8 +1,8 @@
 {
- "versao": 13,
+ "versao": 14,
  "apk": 4,
  "arquivos": {
-  "app.js": "d2924203524e1050f63e49c8bd4e229bef4b828645d927576ae1b288c6a8d228",
+  "app.js": "4eee26d3c3c9660f352cb600f39900b3f6f54f67683c4d8fee808e36fd03be63",
   "fonte.woff2": "3f68614d6f0567cfe10c321e8b2bd93fb837b03ac84ca743c64bd0d8fdcc07b0",
   "index.html": "efcddbf8b4233d17d548077c984c67739784f91524d653c3526cce6d812107d6"
  }
