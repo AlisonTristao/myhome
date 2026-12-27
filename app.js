@@ -94,23 +94,33 @@ ${erro?`<p class="neg">${esc(erro)}</p>`:''}<button class="bt" data-a="ligar" ${
 <p class="soft peq">O passo a passo está no arquivo LEIA-ME que veio junto com o app.</p></div>`}
 
 const cxNomes=()=>dados.caixinhas.map(c=>c.nome);
-function gastar(m){return `<div class="gst">${[0,1].map(i=>{const p=dados.pessoas[i],g=m['gastou'+(i+1)],v=m['pode'+(i+1)],pc=m.cota>0?Math.min(100,g/m.cota*100):g>0?100:0,pas=g-m.cota;
-  return `<div><span class="nome"><i style="background:${cor(p)}"></i>${esc(p)}</span><b>${brl(v)}</b><div class="bar"><i style="width:${pc}%;background:${cor(p)}"></i></div><small class="soft">Já usou ${brl(g)}<br>Cota: ${brl(m.cota)}</small>${pas>.004?`<small class="neg">Passou ${brl(pas)}</small>`:''}</div>`}).join('')}</div>
-  <p class="nota">${m.base>.004?`Sobram ${brl(m.base)} no mês, divididos por 2${m.base/2>dados.teto?`, com limite de ${brl(dados.teto)} para cada um`:''}.`:`Este mês não sobra dinheiro para gastos pessoais${m.auto>0?`: faltam ${brl(m.auto)}, que saem da caixinha`:''}.`}</p>`}
-const FILT={'':'Tudo',e:'Só entradas',s:'Só saídas',c:'Só caixinha'};
+/* limites do mês por categoria, como o Mercado: tudo que é lançado na categoria desconta */
+function limites(k){const m=dados.meses[k],g={};
+  for(const f of dados.fixos)if(f.tipo==='Orçamento'&&f.desde<=m.fim&&f.ate>=m.ini)(g[f.cat]??={desc:f.desc,cat:f.cat,lim:0,usou:0}).lim+=f.valor;
+  for(const x of lista())if(x.tipo==='Gasto'&&x.mes===m.nome&&g[x.cat])g[x.cat].usou+=x.valor;
+  return Object.values(g)}
+const quemE=q=>dados.pessoas.slice(0,2).includes(q)?q:dados.pessoas[2]||'Casal';
+function gastar(m,ls){return `<div class="gst">${[0,1].map(i=>{const p=dados.pessoas[i],g=m['gastou'+(i+1)],v=m['pode'+(i+1)],pc=m.cota>0?Math.min(100,g/m.cota*100):g>0?100:0,pas=g-m.cota;
+  return `<div><span class="nome"><i style="background:${cor(p)}"></i>${esc(p)}</span><b>${brl(v)}</b><div class="bar"><i style="width:${pc}%;background:${cor(p)}"></i></div><small class="soft">Já usou ${brl(g)}<br>Cota: ${brl(m.cota)}</small>${pas>.004?`<small class="neg">Passou ${brl(pas)}</small>`:''}</div>`}).join('')}${ls.map(o=>{const r=o.lim-o.usou;return `<div class="cheio"><span class="nome"><i style="background:var(--casal)"></i>${esc(o.desc)}</span><b>${brl(Math.max(0,r))}</b><div class="bar"><i style="width:${o.lim>0?Math.min(100,o.usou/o.lim*100):o.usou>0?100:0}%;background:var(--casal)"></i></div><small class="soft">Já usou ${brl(o.usou)}<br>Limite: ${brl(o.lim)}</small>${r<-.004?`<small class="neg">Passou ${brl(-r)}</small>`:''}</div>`}).join('')}</div>
+  <p class="nota">${m.base>.004?`Para vocês dois sobram ${brl(m.base)} no mês, divididos por 2${m.base/2>dados.teto?`, com limite de ${brl(dados.teto)} para cada um`:''}.`:`Este mês não sobra dinheiro para gastos pessoais${m.auto>0?`: faltam ${brl(m.auto)}, que saem da caixinha`:''}.`}</p>`}
+const FILT={'':'Tudo',e:'Só entradas',s:'Só saídas',c:'Só caixinha'}, nomeF=v=>FILT[v]||(v.startsWith('q:')?'Gastos: '+v.slice(2):v);
 function vMes(){const m=dados.meses[mes],todos=lista().filter(l=>l.mes===m.nome),ent=x=>x.tipo==='Entrada',cxx=x=>/caixinha$/.test(x.tipo);
-  const l=todos.filter(x=>!filtro||(filtro==='e'?ent(x):filtro==='s'?x.tipo==='Gasto':filtro==='c'?cxx(x):x.onde===filtro)).sort((a,b)=>a.paga<b.paga?-1:a.paga>b.paga?1:0);
+  const pes=filtro.startsWith('q:')?filtro.slice(2):'',lims=limites(mes),fixM=dados.fixos.filter(f=>f.tipo==='Fixo'&&f.desde<=m.fim&&f.ate>=m.ini).sort((a,b)=>a.dia-b.dia);
+  const somaP=p=>[...todos.filter(x=>x.tipo==='Gasto'),...fixM].reduce((s,x)=>quemE(x.quem)===p?s+x.valor:s,0),ps=[...dados.pessoas.slice(0,2),quemE('')];
+  const l=todos.filter(x=>!filtro||(pes?x.tipo==='Gasto'&&quemE(x.quem)===pes:filtro==='e'?ent(x):filtro==='s'?x.tipo==='Gasto':filtro==='c'?cxx(x):x.onde===filtro)).sort((a,b)=>a.paga<b.paga?-1:a.paga>b.paga?1:0);
   let d='',h='';for(const x of l){if(x.paga!==d){d=x.paga;h+=`<div class="dia">${x.paga===hoje()?'Hoje, ':''}${dm(x.paga)}</div>`}h+=item(x)}
   const au=!filtro||filtro==='c'?[['Guardado na caixinha','todo mês',m.plano,'− ','rs'],['Tirado da caixinha','para cobrir o que faltou no mês',m.auto,'+ ','vd']].filter(a=>a[2]>.004):[];
   if(au.length)h+=`<div class="dia">Automático</div>`+au.map(a=>`<button class="lin ${a[4]}" data-a="tela" data-v="cx"><span>${a[0]}<small class="soft">${a[1]}</small></span><span class="r">${a[3]}${brl(a[2])} <u>Ver</u></span></button>`).join('');
-  const fx=dados.fixos.filter(f=>f.desde<=m.fim&&f.ate>=m.ini&&f.tipo!=='Caixinha').sort((a,b)=>a.dia-b.dia),fora=lista().filter(x=>!dados.meses.some(k=>k.nome===x.mes));
-  const sai=[['Faturas dos cartões',m.cartoes],['Gastos fixos',m.fixos],['Orçamento, falta gastar',m.orc],['Outros gastos',m.outros],['Gastos pessoais, a gastar',m.pessoais],['Guardado na caixinha',m.pos]].filter(p=>p[1]>.004);
+  const linF=(f,s,c)=>`<button class="lin ${c}" data-a="fixo" data-v="${esc(f.desc)}"><span>${esc(f.desc)}<small class="soft">dia ${f.dia}</small></span><span class="r">${s}${brl(f.valor)} <u>Mudar</u></span></button>`,fxP=fixM.filter(f=>quemE(f.quem)===pes);
+  if(pes&&fxP.length)h+=`<div class="dia">Gastos fixos</div>`+fxP.map(f=>linF(f,'− ','rs')).join('');
+  const fora=lista().filter(x=>!dados.meses.some(k=>k.nome===x.mes));
+  const sai=[['Faturas dos cartões',m.cartoes],['Gastos fixos',m.fixos],[(lims.length===1?lims[0].desc:'Limites')+', a gastar',m.orc],['Outros gastos',m.outros],['Gastos pessoais, a gastar',m.pessoais],['Guardado na caixinha',m.pos]].filter(p=>p[1]>.004);
   return topoMes()+aviso()+`<main>
-  ${bloco('Ainda dá para gastar',gastar(m))}
+  ${bloco('Ainda dá para gastar',gastar(m,lims))}
   ${bloco('Resumo do mês',`${Math.abs(m.veio)>.004?linha('Veio do mês anterior',(m.veio>0?'+ ':'− ')+brl(Math.abs(m.veio)),corV(m.veio)):''}${linha('Entradas','+ '+brl(m.entrou),'vd')}${m.tirou>.004?linha('Tirado da caixinha','+ '+brl(m.tirou),'vd'):''}${sai.map(p=>linha(p[0],'− '+brl(p[1]),'rs')).join('')}${linha('Fica na conta',`<span class="${m.fica<0?'neg':''}">${brl(m.fica)}</span>`,'tot')}`,'<button class="lk" data-a="irlanc">Editar ou apagar</button>')}
-  ${bloco('Faturas dos cartões',dados.cartoes.map(c=>`<button class="lin ${filtro===c.nome?'marc':''}" data-a="filtro" data-v="${esc(c.nome)}"><span class="nome"><i style="background:${cor(c.quem)}"></i><span>${esc(semC(c.nome))}${semC(c.nome)!==c.quem?`<small class="soft">${esc(c.quem)}</small>`:''}</span></span><span class="r">${brl(c.faturas[mes])}</span></button>`).join('')+linha('Total',brl(m.cartoes),'tot'))}
-  <div id="lancs"></div>${bloco('Lançamentos',`<div class="filt">${selb('filtro','Mostrar',FILT[filtro]||filtro)}</div>${h||'<p class="nota">Nada aqui. Toque no + para lançar.</p>'}`)}
-  ${fx.length?bloco('Gastos fixos do mês',fx.map(f=>`<button class="lin" data-a="fixo" data-v="${esc(f.desc)}"><span>${esc(f.desc)}<small class="soft">dia ${f.dia}${f.tipo==='Orçamento'?', orçamento':''}</small></span><span class="r">${brl(f.valor)} <u>Mudar</u></span></button>`).join('')):''}
+  ${bloco('Gastos de cada um',ps.map(p=>`<button class="lin ${pes===p?'marc':''}" data-a="filtro" data-v="q:${esc(p)}"><span class="nome"><i style="background:${cor(p)}"></i>${esc(p)}</span><span class="r">${brl(somaP(p))} <u>Ver</u></span></button>`).join('')+linha('Total',brl(ps.reduce((t,p)=>t+somaP(p),0)),'tot'))}
+  <div id="lancs"></div>${bloco('Lançamentos',`<div class="filt">${selb('filtro','Mostrar',nomeF(filtro))}</div>${h||'<p class="nota">Nada aqui. Toque no + para lançar.</p>'}`)}
+  ${fixM.length&&!pes?bloco('Gastos fixos do mês',fixM.map(f=>linF(f,'','')).join('')):''}
   ${fora.length?bloco('Fora das contas',`<p class="nota">Data inválida ou fora de dez/26 a dez/27. Toque para corrigir.</p>${fora.map(item).join('')}`):''}</main>`}
 function item(x){const e=x.tipo==='Entrada',t=x.tipo==='Tirar da caixinha',c=x.tipo==='Guardar na caixinha',on=x.onde==='Conta'?'':semC(x.onde);
   const sub=[c||t?(c?'Para ':'De ')+(on||dados.caixinhas[0]?.nome||'Caixinha'):x.cat,c||t?'':on,x.parcela,x.novo?'enviando':''].filter(Boolean).map(esc).join(', ');
@@ -153,11 +163,12 @@ function vGr(){const M=dados.meses,cs=dados.categorias.map((c,i)=>({n:c.nome,c:C
 
 /* ---------- ajustes ---------- */
 function series(){const g={};dados.fixos.filter(f=>f.tipo!=='Caixinha').forEach(f=>(g[f.desc]??=[]).push(f));Object.values(g).forEach(s=>s.sort((a,b)=>a.desde<b.desde?-1:1));return g}
-function vAj(){const g=series(),k0=mesHoje();
+function vAj(){const gs=Object.entries(series()),k0=mesHoje(),ehL=([,s])=>s.at(-1).tipo==='Orçamento';
+  const lin1=([n,s])=>{const a=noMes(s,k0)||s.find(f=>f.desde>dados.meses[k0].fim)||s.at(-1),px=s.filter(f=>f.desde>a.desde);
+    return `<button class="lin" data-a="fixo" data-v="${esc(n)}"><span>${esc(n)}<small class="soft">${a.tipo==='Orçamento'?`Tudo que for lançado em ${esc(a.cat)} desconta`:`dia ${a.dia}, ${esc(a.cat)}`}</small>${px.map(p=>`<small class="muda">${esc(dados.meses[Math.max(0,mesDe(p.desde))].nome)}: ${brl(p.valor)}</small>`).join('')}</span><span class="r">${brl(a.valor)}</span></button>`};
   return topo('Ajustes',dados.quando?'atualizado '+new Date(dados.quando).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')+aviso()+`<main>
-  ${bloco('Gastos fixos',`<p class="nota">Toque para mudar o valor a partir de um mês.</p>${Object.entries(g).map(([n,s])=>{const a=noMes(s,k0)||s.find(f=>f.desde>dados.meses[k0].fim)||s.at(-1),px=s.filter(f=>f.desde>a.desde);
-    return `<button class="lin" data-a="fixo" data-v="${esc(n)}"><span>${esc(n)}<small class="soft">dia ${a.dia}, ${esc(a.cat)}${a.tipo==='Orçamento'?', orçamento':''}</small>${px.map(p=>`<small class="muda">${esc(dados.meses[Math.max(0,mesDe(p.desde))].nome)}: ${brl(p.valor)}</small>`).join('')}</span><span class="r">${brl(a.valor)}</span></button>`}).join('')}<button class="lin acao" data-a="fixo" data-v=""><u>Adicionar gasto fixo</u></button>`)}
-  ${bloco('Gastos pessoais',`<button class="lin" data-a="aj" data-v="teto"><span>Limite de cada um<small class="soft">A sobra do mês dividida por 2, até este valor</small></span><span class="r">${brl(dados.teto)}</span></button>`)}
+  ${bloco('Limites do mês',`<button class="lin" data-a="aj" data-v="teto"><span>Gastos pessoais<small class="soft">Para cada um. A sobra do mês dividida por 2, até este valor</small></span><span class="r">${brl(dados.teto)}</span></button>${gs.filter(ehL).map(lin1).join('')}`)}
+  ${bloco('Gastos fixos',`<p class="nota">Toque para mudar o valor a partir de um mês.</p>${gs.filter(x=>!ehL(x)).map(lin1).join('')}<button class="lin acao" data-a="fixo" data-v=""><u>Adicionar gasto fixo</u></button>`)}
   ${bloco('Cartões',dados.cartoes.map((c,i)=>`<button class="lin" data-a="cart" data-v="${i}"><span class="nome"><i style="background:${cor(c.quem)}"></i>${esc(semC(c.nome))}</span><span class="soft">fecha ${c.fecha}, vence ${c.vence}</span></button>`).join(''))}
   ${bloco('Conexão',`<div class="dois pad"><button class="bt sec" data-a="partilha">Enviar link</button><button class="bt sec" data-a="trocar">Trocar link</button></div><p class="nota">"Enviar link" serve para conectar o outro celular. Mande só para quem mora aí.</p>`)}<p class="peq soft" style="text-align:center;margin-top:16px">myHome, telas versão ${N&&N.versao?N.versao():'de teste'}</p></main>`}
 
@@ -181,8 +192,9 @@ function pForm(){const s=$('.folha .corpo')?.scrollTop||0,rl=$('.lanc .cards')?.
   const it={...F,onde:g?F.onde:'Conta'},ok0=/^\d{4}-\d\d-\d\d$/.test(F.data),pg=ok0?pagaEm(it):'',k=ok0?mesDe(pg):-1,emC=g&&F.onde!=='Conta',sp=F.g?g&&!F.cada:emC&&!F.ed;
   const falta=!F.cent?'Digite o valor':!cx&&!F.cat?'Escolha a categoria':!ok0?'Escolha a data':sp&&F.cent<+F.n?'Valor baixo para tantas parcelas':'';
   const pi=dados.pessoas.indexOf(F.quem),pes=g&&F.cat==='Gastos pessoais'&&k>=0&&pi>=0&&pi<2&&!F.ed?` ${F.quem} ainda pode gastar ${brl(dados.meses[k]['pode'+(pi+1)])}.`:'';
+  const li=g&&k>=0&&!F.ed?limites(k).find(o=>o.cat===F.cat):0,lim=li?` ${li.desc} ainda tem ${brl(Math.max(0,li.lim-li.usou))}.`:'';
   const muda=!F.g?'':F.cada||+F.n===F.g.length?`Muda as ${F.g.length} parcelas. `:`De ${F.g.length} para ${F.n} parcela${F.n>1?'s':''}. `;
-  const onde=muda+(k<0?'Essa data fica fora de dez/26 a dez/27 e não entra nas contas.':(emC?`Entra na fatura de ${dm(pg)}, em ${dados.meses[k].nome}.`:`Entra em ${dados.meses[k].nome}.`)+pes).replace(/^Entra/,F.g?'A primeira entra':'Entra');
+  const onde=muda+(k<0?'Essa data fica fora de dez/26 a dez/27 e não entra nas contas.':(emC?`Entra na fatura de ${dm(pg)}, em ${dados.meses[k].nome}.`:`Entra em ${dados.meses[k].nome}.`)+pes+lim).replace(/^Entra/,F.g?'A primeira entra':'Entra');
   $('#sobre').innerHTML=`<div class="folha lanc"><header class="top"><button class="ic" data-a="fecha" aria-label="Fechar">${svg('x')}</button><div class="meio"><h1>${F.g?'Editar parcelas':F.ed?'Editar':'Lançar'}</h1></div>${F.ed?'<button class="lk apt" data-a="apaga">Apagar</button>':'<span class="ic"></span>'}</header>
   <div class="corpo">${F.g?'':`<div class="seg">${[['Gasto','Gasto'],['Entrada','Entrada'],['Guardar na caixinha','Caixinha']].map(t=>`<button data-a="ftipo" data-v="${t[0]}" class="${F.tipo===t[0]||cx&&t[1]==='Caixinha'?'on':''}">${t[1]}</button>`).join('')}</div>`}
   ${g?`<p class="rot">Onde foi</p><div class="cards">${dados.cartoes.map(c=>`<button class="cc ${F.onde===c.nome?'sel':''}" data-a="fonde" data-v="${esc(c.nome)}" style="background:${cor(c.quem)}"><span>${esc(c.quem)}</span><b>${esc(semC(c.nome)===c.quem?'Cartão':semC(c.nome))}</b></button>`).join('')}<button class="cc conta ${F.onde==='Conta'?'sel':''}" data-a="fonde" data-v="Conta"><span>Pix, débito</span><b>Conta</b></button></div>`:''}
@@ -214,7 +226,7 @@ function pergunta(t,bs,fica='Voltar'){folhaDeBaixo(`<h1>${esc(t)}</h1>${bs.map((
 const mesesOp=()=>dados.meses.map((m,i)=>[i,m.nome]);
 const SEL={
   mes:()=>['Mês',mesesOp(),mes,v=>A.irmes(v)],
-  filtro:()=>['Mostrar',[...Object.entries(FILT),...dados.cartoes.map(c=>[c.nome,c.nome])],filtro,v=>{filtro=v;pinta()}],
+  filtro:()=>['Mostrar',[...Object.entries(FILT),...[...dados.pessoas.slice(0,2),quemE('')].map(p=>['q:'+p,nomeF('q:'+p)]),...dados.cartoes.map(c=>[c.nome,c.nome])],filtro,v=>{filtro=v;pinta()}],
   pizza:()=>['Mês',[['t','Período todo'],...mesesOp()],catTudo?'t':mes,v=>{catTudo=v==='t';if(!catTudo)mes=v;fatia='';pinta()}],
   cx:()=>['Caixinha',[['','Todas'],...cxNomes().map(n=>[n,n])],selC,v=>{selC=v;pinta()}],
   fcat:()=>[F.tipo==='Gasto'?'Tipo do gasto':'Tipo da entrada',cats().map(c=>[c,c]),F.cat,v=>{F.cat=v;pForm()}],
@@ -223,7 +235,7 @@ const SEL={
   fcx:()=>['Caixinha',cxNomes().map(n=>[n,n]),F.cx,v=>{F.cx=v;pForm()}],
   xcat:()=>['Categoria',dados.categorias.map(c=>c.nome).filter(c=>c!=='Cartão de crédito').map(c=>[c,c]),X.f.cat,v=>{X.f.cat=v;pX()}],
   xquem:()=>['Quem',dados.pessoas.map(p=>[p,p]),X.f.quem,v=>{X.f.quem=v;pX()}],
-  xtipo:()=>['Tipo',[['Fixo','Fixo'],['Orçamento','Orçamento (teto do mês)']],X.f.tipo,v=>{X.f.tipo=v;pX()}],
+  xtipo:()=>['Tipo',[['Fixo','Fixo'],['Orçamento','Limite do mês']],X.f.tipo,v=>{X.f.tipo=v;pX()}],
   xcobre:()=>['Cobre o mês quando falta dinheiro?',[[true,'Sim'],[false,'Não']],X.f.cobre,v=>{X.f.cobre=v;pX()}],
   xde:()=>['A partir de',mesesOp(),X.f.de,v=>{X.f.de=v;if(X.f.ate<v)X.f.ate=dados.meses.length-1;pX()}],
   xate:()=>['Até',mesesOp().slice(X.f.de),X.f.ate,v=>{X.f.ate=v;pX()}]
@@ -235,7 +247,7 @@ const nv=v=>String(v).replace('.',','), pn=s=>{s=String(s).trim();if(s.includes(
 const DEC='inputmode="decimal" autocomplete="off"';
 function periodo(){const M=dados.meses,f=X.f,s=X.serie;return `<section class="pn"><header><h2>Quando muda</h2></header><div class="pad gr"><div class="dois">${selb('xde','A partir de',M[f.de].nome)}${selb('xate','Até',M[f.ate].nome)}</div><p class="peq soft">${f.de===f.ate?`Vale só em ${M[f.de].nome}.`:f.ate===M.length-1?`Vale de ${M[f.de].nome} em diante.`:`Vale de ${M[f.de].nome} a ${M[f.ate].nome}.`}${s.length?' Os outros meses ficam como estão.':''}</p>${s.length?`<p class="peq soft">Como está: ${historia(s)}.</p>`:''}</div></section>`}
 const XT={
-  fixo:()=>[X.antes?'Mudar gasto fixo':'Novo gasto fixo',`${campo('valor','Valor por mês','text',DEC)}${periodo()}<section class="pn"><header><h2>Sobre o gasto</h2></header><div class="pad gr">${campo('desc','Nome')}${selb('xcat','Categoria',X.f.cat)}<div class="dois">${selb('xquem','Quem',X.f.quem)}${campo('dia','Dia que vence','number','min="1" max="31"')}</div>${selb('xtipo','Tipo',X.f.tipo)}${X.f.tipo==='Orçamento'?'<p class="peq soft">Orçamento é um teto: o que vocês lançam na categoria desconta dele. Use um só por categoria.</p>':''}</div></section>`,X.antes?`Parar de ${dados.meses[X.f.de].nome} em diante`:''],
+  fixo:()=>[X.f.tipo==='Orçamento'?X.antes?'Mudar limite':'Novo limite':X.antes?'Mudar gasto fixo':'Novo gasto fixo',`${campo('valor','Valor por mês','text',DEC)}${periodo()}<section class="pn"><header><h2>Sobre o gasto</h2></header><div class="pad gr">${campo('desc','Nome')}${selb('xcat','Categoria',X.f.cat)}<div class="dois">${selb('xquem','Quem',X.f.quem)}${campo('dia','Dia que vence','number','min="1" max="31"')}</div>${selb('xtipo','Tipo',X.f.tipo==='Orçamento'?'Limite do mês':X.f.tipo)}${X.f.tipo==='Orçamento'?'<p class="peq soft">Limite do mês: o que vocês lançam na categoria desconta dele. Use um só por categoria.</p>':''}</div></section>`,X.antes?`Parar de ${dados.meses[X.f.de].nome} em diante`:''],
   cxv:()=>['Guardar todo mês',`<p>Caixinha: <b>${esc(X.antes)}</b></p>${campo('valor','Valor por mês','text',DEC)}${periodo()}`,''],
   cxed:()=>[X.antes?'Editar caixinha':'Nova caixinha',`${campo('nome','Nome','text','maxlength="30" placeholder="Viagem, reserva…"')}${campo('inicial','Quanto já tinha em 11/12/2026','text',DEC)}${selb('xcobre','Cobre o mês quando falta dinheiro?',X.f.cobre?'Sim':'Não')}<p class="peq soft">Com "Sim", o que faltar no mês sai desta caixinha sozinho. Com "Não", ela só diminui quando vocês tiram.</p>`,X.antes&&dados.caixinhas[0].nome!==X.antes?'Apagar caixinha':''],
   aj:()=>['Gastos pessoais',campo('v','Limite de cada um por mês','text',DEC),''],
