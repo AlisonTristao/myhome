@@ -295,7 +295,7 @@ function salvaX(){const f=X.f,e=m=>{$('#xe').textContent=m};
 const topoTela=()=>{pinta();$('main').scrollTop=0};
 const A={
   tela(v){tela=v;filtro=fatia='';topoTela()},mes(v){mes=Math.max(0,Math.min(dados.meses.length-1,mes+ +v));filtro='';topoTela()},irmes(v){const s=$('main').scrollTop;mes=+v;filtro='';pinta();$('main').scrollTop=s},
-  sinc,renova(){N&&N.recarregar()},sel:abreSel,novo(){abreForm()},cxnovo(v){const [t,c]=v.split('|');abreForm({tipo:t,onde:c,cat:'',desc:'',quem:'Casal',data:hoje(),valor:0,status:'Previsto'})},
+  sinc(){N?.buscarTelas?.();return sinc()},renova(){N&&N.recarregar()},sel:abreSel,novo(){abreForm()},cxnovo(v){const [t,c]=v.split('|');abreForm({tipo:t,onde:c,cat:'',desc:'',quem:'Casal',data:hoje(),valor:0,status:'Previsto'})},
   filtro(v){filtro=filtro===v?'':v;pinta();if(filtro)$('#lancs').scrollIntoView({behavior:'smooth'})},fatia(v){fatia=fatia===v?'':v;pinta()},
   abre(v){const x=lista().find(l=>l.id===v);if(x)abreForm(x,x.id,grupo(x))},
   ftipo(v){const cx=/caixinha/.test(v)&&/caixinha/.test(F.tipo);F.tipo=v;if(!cx){F.cat='';F.quem=v==='Gasto'?cartao(F.onde)?.quem||'Casal':'Casal'}pForm()},fonde(v){F.onde=v;F.quem=cartao(v)?.quem||'Casal';pForm()},
